@@ -8,7 +8,17 @@
       "Bash(git config *)",
       "Bash(gh auth *)",
       "Bash(git init *)",
-      "Bash(git add *)"
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(git remote *)",
+      "Bash(git push *)",
+      "Bash(chmod +x .git/hooks/post-commit)",
+      "WebFetch(domain:github.com)",
+      "Bash(git clone *)",
+      "Bash(git ls-remote *)",
+      "Bash(curl -s --connect-timeout 5 https://raw.githubusercontent.com/ariespo/tavernlike/main/README.md)",
+      "WebFetch(domain:raw.githubusercontent.com)",
+      "WebSearch"
     ]
   }
 }

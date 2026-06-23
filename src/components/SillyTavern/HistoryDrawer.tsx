@@ -27,10 +27,16 @@ export function HistoryDrawer({ onClose }: { onClose: () => void }) {
               <li key={m.id} style={{ borderBottom: '1px solid #eee', padding: 8 }}>
                 <div style={{ fontSize: 12, color: '#888' }}>#{i} · {m.role} · {new Date(m.timestamp).toLocaleTimeString()}</div>
                 <div style={{ fontSize: 14, marginTop: 4 }}>{summary}…</div>
-                <div style={{ marginTop: 8, display: 'flex', gap: 8 }}>
+                <div style={{ marginTop: 8, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                   <button onClick={() => { st.jumpToFloor(m.id); onClose(); }}>跳转</button>
                   <button onClick={() => { const t = prompt('编辑内容', m.content); if (t != null) st.editMessage(m.id, t); }}>编辑</button>
                   <button onClick={() => st.rollbackTo(m.id)}>删后续</button>
+                  <button onClick={async () => {
+                    const name = prompt('分支名称', `${st.activeChat?.name ?? '对话'} (分支)`);
+                    if (!name) return;
+                    await st.branchFrom(m.id, name);
+                    onClose();
+                  }} style={{ color: '#7c3aed', borderColor: '#7c3aed' }}>⑂ 分支</button>
                 </div>
               </li>
             );

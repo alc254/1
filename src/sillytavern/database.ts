@@ -3,17 +3,19 @@
  */
 
 import Dexie, { Table } from 'dexie';
-import type { Lorebook, ChatPreset, AppSettings, ChatSession } from './types';
-import { DEFAULT_SETTINGS } from './types';
+import type { Lorebook, ChatPreset, AppSettings, ChatSession, CharacterCard, Persona } from './types';
+import { DEFAULT_SETTINGS, createDefaultPreset } from './types';
 
 const DB_NAME = 'SillyTavernWebDB';
-const DB_VERSION = 3;
+const DB_VERSION = 4;
 
 class AppDatabase extends Dexie {
   lorebooks!: Table<Lorebook>;
   presets!: Table<ChatPreset>;
   settings!: Table<AppSettings>;
   chats!: Table<ChatSession>;
+  characters!: Table<CharacterCard>;
+  personas!: Table<Persona>;
 
   constructor() {
     super(DB_NAME);
@@ -47,6 +49,27 @@ class AppDatabase extends Dexie {
         await tx.table('settings').put(s);
       }
     });
+    this.version(4).stores({
+      lorebooks: 'id, name, updatedAt',
+      presets: 'id, name, updatedAt',
+      settings: 'key',
+      chats: 'id, name, updatedAt',
+      characters: 'id, name, updatedAt',
+      personas: 'id, name, updatedAt',
+    }).upgrade(async tx => {
+      const settingsArr = await tx.table('settings').toCollection().toArray();
+      for (const s of settingsArr) {
+        if (s.activeCharacterId === undefined) s.activeCharacterId = null;
+        if (s.activePersonaId === undefined) s.activePersonaId = null;
+        if (s.authorNote === undefined) s.authorNote = { content: '', depth: 4, position: 'after_char', enabled: false };
+        await tx.table('settings').put(s);
+      }
+      const chatsArr = await tx.table('chats').toCollection().toArray();
+      for (const c of chatsArr) {
+        if (c.swipes === undefined) c.swipes = {};
+        await tx.table('chats').put(c);
+      }
+    });
   }
 }
 
@@ -64,7 +87,6 @@ export async function initializeDatabase(): Promise<void> {
 
   const presetCount = await db.presets.count();
   if (presetCount === 0) {
-    const { createDefaultPreset } = await import('./types');
     const defaultPreset = createDefaultPreset();
     await db.presets.add({
       ...defaultPreset,
@@ -93,15 +115,19 @@ export interface FullBackup {
   presets: ChatPreset[];
   settings: AppSettings[];
   chats: ChatSession[];
+  characters: CharacterCard[];
+  personas: Persona[];
 }
 
 export async function exportAllData(): Promise<FullBackup> {
   const db = getDatabase();
-  const [lorebooks, presets, settings, chats] = await Promise.all([
+  const [lorebooks, presets, settings, chats, characters, personas] = await Promise.all([
     db.lorebooks.toArray(),
     db.presets.toArray(),
     db.settings.toArray(),
     db.chats.toArray(),
+    db.characters.toArray(),
+    db.personas.toArray(),
   ]);
   return {
     version: DB_VERSION,
@@ -110,6 +136,8 @@ export async function exportAllData(): Promise<FullBackup> {
     presets,
     settings,
     chats,
+    characters,
+    personas,
   };
 }
 
@@ -123,11 +151,45 @@ export async function importAllData(backup: FullBackup): Promise<void> {
     await db.presets.clear();
     await db.settings.clear();
     await db.chats.clear();
+    await db.characters.clear();
+    await db.personas.clear();
     if (Array.isArray(backup.lorebooks)) await db.lorebooks.bulkPut(backup.lorebooks);
     if (Array.isArray(backup.presets)) await db.presets.bulkPut(backup.presets);
     if (Array.isArray(backup.settings)) await db.settings.bulkPut(backup.settings);
     if (Array.isArray(backup.chats)) await db.chats.bulkPut(backup.chats);
+    if (Array.isArray(backup.characters)) await db.characters.bulkPut(backup.characters);
+    if (Array.isArray(backup.personas)) await db.personas.bulkPut(backup.personas);
   });
+}
+
+// ---- Character CRUD ----
+
+export async function getCharacters(): Promise<CharacterCard[]> {
+  return getDatabase().characters.toArray();
+}
+
+export async function saveCharacter(card: CharacterCard): Promise<string> {
+  await getDatabase().characters.put(card);
+  return card.id;
+}
+
+export async function deleteCharacter(id: string): Promise<void> {
+  await getDatabase().characters.delete(id);
+}
+
+// ---- Persona CRUD ----
+
+export async function getPersonas(): Promise<Persona[]> {
+  return getDatabase().personas.toArray();
+}
+
+export async function savePersona(persona: Persona): Promise<string> {
+  await getDatabase().personas.put(persona);
+  return persona.id;
+}
+
+export async function deletePersona(id: string): Promise<void> {
+  await getDatabase().personas.delete(id);
 }
 
 export async function getLorebooks(): Promise<Lorebook[]> {

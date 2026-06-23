@@ -1,20 +1,62 @@
+/* ====== CSS Variables & Theme System ====== */
+
 :root {
+  /* Dark theme (default) */
   --bg-primary: #1a1a2e;
   --bg-secondary: #16213e;
   --bg-card: #0f3460;
+  --bg-input: #1a1a3e;
   --text-primary: #e8e8e8;
   --text-secondary: #a0a0b0;
+  --text-muted: #666;
   --accent: #e94560;
   --accent-hover: #ff6b81;
+  --accent-soft: rgba(233, 69, 96, 0.15);
   --border: #2a2a4a;
+  --border-light: #3a3a5a;
   --success: #2ecc71;
   --warning: #f39c12;
   --danger: #e74c3c;
-  --font-mono: 'Fira Code', 'Cascadia Code', 'JetBrains Mono', monospace;
-  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --info: #3498db;
+  --purple: #7c3aed;
+  --font-mono: 'Fira Code', 'Cascadia Code', 'JetBrains Mono', 'Consolas', monospace;
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', Roboto, sans-serif;
+  --radius: 6px;
+  --radius-lg: 10px;
+  --shadow: 0 2px 8px rgba(0,0,0,0.3);
+  --shadow-lg: 0 8px 32px rgba(0,0,0,0.4);
+  --transition: 150ms ease;
+  --modal-overlay: rgba(0,0,0,0.5);
+  --modal-bg: #fff;
+  --modal-text: #1a1a2e;
+  --modal-border: #e0e0e0;
+  --modal-input-bg: #f5f5f5;
+  --scrollbar-track: var(--bg-secondary);
+  --scrollbar-thumb: #3a3a5a;
 }
 
-* {
+/* Light theme */
+[data-theme="light"] {
+  --bg-primary: #f8f9fa;
+  --bg-secondary: #ffffff;
+  --bg-card: #e9ecef;
+  --bg-input: #ffffff;
+  --text-primary: #1a1a2e;
+  --text-secondary: #4a4a5a;
+  --text-muted: #888;
+  --accent: #d6336c;
+  --accent-hover: #c2255c;
+  --accent-soft: rgba(214, 51, 108, 0.1);
+  --border: #dee2e6;
+  --border-light: #e9ecef;
+  --shadow: 0 2px 8px rgba(0,0,0,0.08);
+  --shadow-lg: 0 8px 32px rgba(0,0,0,0.12);
+  --scrollbar-track: #f1f3f5;
+  --scrollbar-thumb: #ced4da;
+}
+
+/* ====== Reset ====== */
+*, *::before, *::after {
   margin: 0;
   padding: 0;
   box-sizing: border-box;
@@ -25,27 +67,415 @@ body {
   background: var(--bg-primary);
   color: var(--text-primary);
   min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
 }
 
 #root {
   min-height: 100vh;
 }
 
+/* ====== Scrollbar ====== */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: var(--scrollbar-track);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
+  border-radius: 3px;
+}
+
+/* ====== Base Elements ====== */
 button {
   cursor: pointer;
   font-family: inherit;
+  padding: 6px 14px;
+  background: var(--bg-card);
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 13px;
+  transition: background var(--transition), border-color var(--transition), color var(--transition);
+}
+
+button:hover:not(:disabled) {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+button.primary {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+button.primary:hover {
+  background: var(--accent-hover);
+}
+
+button.danger {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+button.danger:hover {
+  background: var(--danger);
+  color: #fff;
 }
 
 input, textarea, select {
   font-family: inherit;
-  background: var(--bg-secondary);
+  background: var(--bg-input);
   color: var(--text-primary);
   border: 1px solid var(--border);
   padding: 8px 12px;
-  border-radius: 6px;
+  border-radius: var(--radius);
+  font-size: 14px;
+  transition: border-color var(--transition);
 }
 
 input:focus, textarea:focus, select:focus {
   outline: none;
   border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+code {
+  font-family: var(--font-mono);
+  background: var(--bg-card);
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-size: 0.9em;
+}
+
+/* ====== Modal Framework ====== */
+.st-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: var(--modal-overlay);
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.st-modal {
+  background: var(--modal-bg);
+  color: var(--modal-text);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  max-height: 90vh;
+  box-shadow: var(--shadow-lg);
+}
+
+.st-modal-header {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--modal-border);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.st-modal-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px;
+}
+
+.st-modal-footer {
+  padding: 10px 16px;
+  border-top: 1px solid var(--modal-border);
+  display: flex;
+  gap: 12px;
+  font-size: 12px;
+}
+
+.st-btn-close {
+  border: none;
+  background: transparent;
+  font-size: 20px;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 0 4px;
+  line-height: 1;
+}
+.st-btn-close:hover {
+  color: var(--danger);
+  background: transparent;
+}
+
+/* ====== Sidebar Layout ====== */
+.st-split {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+}
+
+.st-sidebar {
+  border-right: 1px solid var(--modal-border);
+  overflow-y: auto;
+  padding: 8px;
+}
+
+.st-sidebar-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.st-sidebar-item {
+  padding: 8px 12px;
+  cursor: pointer;
+  border-radius: var(--radius);
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transition: background var(--transition);
+}
+.st-sidebar-item:hover {
+  background: #f0f4ff;
+}
+.st-sidebar-item.active {
+  background: #e6f0ff;
+  font-weight: 600;
+}
+
+/* ====== App Layout ====== */
+.app {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.app-loading, .app-setup {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100vh;
+  font-size: 1.2rem;
+  color: var(--accent);
+  flex-direction: column;
+  gap: 12px;
+}
+
+.app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 20px;
+  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border);
+  gap: 16px;
+}
+
+.app-header h1 {
+  font-size: 1.1rem;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.app-nav {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.app-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ====== Game View ====== */
+.st-gameview {
+  max-width: 800px;
+  margin: 0 auto;
+  width: 100%;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+.st-toolbar {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.st-content {
+  flex: 1;
+  overflow-y: auto;
+  padding-bottom: 12px;
+}
+
+.st-input-area {
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.st-input-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.st-maintext {
+  white-space: pre-wrap;
+  line-height: 1.7;
+  font-size: 15px;
+}
+
+.st-cursor {
+  animation: blink 1s step-end infinite;
+  color: var(--accent);
+}
+
+@keyframes blink {
+  50% { opacity: 0; }
+}
+
+.st-options button {
+  display: block;
+  width: 100%;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  text-align: left;
+  font-size: 14px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  transition: all var(--transition);
+}
+.st-options button:hover:not(:disabled) {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--text-primary);
+}
+
+/* ====== Toast ====== */
+.st-toast {
+  position: fixed;
+  bottom: 32px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(40, 40, 40, 0.92);
+  color: #fff;
+  padding: 10px 20px;
+  border-radius: var(--radius);
+  font-size: 14px;
+  z-index: 1000;
+  box-shadow: var(--shadow);
+  pointer-events: none;
+  animation: st-toast-in 200ms ease-out;
+}
+
+@keyframes st-toast-in {
+  from { opacity: 0; transform: translateX(-50%) translateY(8px); }
+  to { opacity: 1; transform: translateX(-50%) translateY(0); }
+}
+
+/* ====== Chat View ====== */
+.st-chat-msg {
+  margin-bottom: 16px;
+  animation: fadeIn 200ms ease;
+}
+
+.st-chat-msg.user {
+  background: var(--bg-card);
+}
+
+.st-chat-msg.assistant {
+  background: var(--bg-secondary);
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ====== Responsive ====== */
+@media (max-width: 768px) {
+  .app-header {
+    flex-direction: column;
+    padding: 8px 12px;
+    gap: 8px;
+  }
+
+  .app-nav {
+    width: 100%;
+  }
+
+  .app-nav button {
+    flex: 1;
+    font-size: 12px;
+    padding: 6px 8px;
+  }
+
+  .st-gameview {
+    padding: 8px;
+    height: 100dvh;
+  }
+
+  .st-toolbar {
+    gap: 4px;
+    margin-bottom: 8px;
+  }
+
+  .st-toolbar button {
+    font-size: 12px;
+    padding: 4px 8px;
+  }
+
+  .st-input-area textarea {
+    font-size: 16px; /* prevent iOS zoom */
+  }
+
+  /* Modal responsive */
+  .st-modal {
+    width: 100vw !important;
+    max-width: 100vw !important;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+  }
+
+  .st-split {
+    flex-direction: column;
+  }
+
+  .st-sidebar {
+    width: 100% !important;
+    max-height: 120px;
+    border-right: none;
+    border-bottom: 1px solid var(--modal-border);
+  }
+}
+
+@media (max-width: 480px) {
+  .st-toolbar {
+    gap: 2px;
+  }
+
+  .st-toolbar button {
+    font-size: 11px;
+    padding: 4px 6px;
+  }
+
+  .st-maintext {
+    font-size: 14px;
+  }
 }

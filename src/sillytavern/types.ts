@@ -132,6 +132,44 @@ export interface ChatPreset {
   updatedAt: number;
 }
 
+// ========== Character Card Types ==========
+
+export interface CharacterCard {
+  id: string;
+  name: string;
+  description: string;
+  personality: string;
+  scenario: string;
+  firstMessage: string;
+  alternativeGreetings: string[];
+  creatorNotes: string;
+  tags: string[];
+  avatar?: string; // data URL
+  specVersion: 'v2' | 'v3';
+  createdAt: number;
+  updatedAt: number;
+}
+
+// ========== Persona Types ==========
+
+export interface Persona {
+  id: string;
+  name: string;
+  description: string;
+  avatar?: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+// ========== Author's Note Types ==========
+
+export interface AuthorNote {
+  content: string;
+  depth: number;
+  position: 'before_char' | 'after_char';
+  enabled: boolean;
+}
+
 // ========== Settings Types ==========
 
 export interface ApiSettings {
@@ -156,6 +194,9 @@ export interface AppSettings {
   apiMode: 'single' | 'dual';
   activePresetId: string | null;
   activeLorebookIds: string[];
+  activeCharacterId: string | null;
+  activePersonaId: string | null;
+  authorNote: AuthorNote;
   userName: string;
   characterName: string;
   theme: 'dark' | 'light';
@@ -183,21 +224,24 @@ export const DEFAULT_OPAQUE_TAGS = ['thinking', 'think'] as const;
 export const DEFAULT_SETTINGS: AppSettings = {
   api: {
     baseUrl: 'https://api.deepseek.com',
-    apiKey: 'sk-1d09872983204a06a7c658905efc64d6',
-    model: 'deepseek-v4-pro',
+    apiKey: '',
+    model: 'deepseek-chat',
     timeout: 60000,
     secondary: {
-      enabled: true,
-      baseUrl: 'https://api.deepseek.com',
-      apiKey: 'sk-cdd5357376474e8d8691ae723576ad56',
-      model: 'deepseek-v4-pro',
+      enabled: false,
+      baseUrl: '',
+      apiKey: '',
+      model: '',
       temperature: 0.7,
       maxTokens: 8000,
     },
   },
-  apiMode: 'dual',
+  apiMode: 'single',
   activePresetId: null,
   activeLorebookIds: [],
+  activeCharacterId: null,
+  activePersonaId: null,
+  authorNote: { content: '', depth: 4, position: 'after_char', enabled: false },
   userName: '用户',
   characterName: 'AI',
   theme: 'dark',
@@ -237,6 +281,8 @@ export interface ChatSession {
   presetId: string | null;
   lorebookIds: string[];
   variables: Record<string, any>;
+  /** Key: message index (floor). Value: alternative messages for swipe. */
+  swipes: Record<number, ChatMessage[]>;
   createdAt: number;
   updatedAt: number;
 }

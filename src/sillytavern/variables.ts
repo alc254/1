@@ -66,6 +66,7 @@ export function branchChat(
     presetId: options.presetId,
     lorebookIds: [...options.lorebookIds],
     variables: options.variables ?? source.messages[index].variables ?? {},
+    swipes: {},
     createdAt: Date.now(),
     updatedAt: Date.now(),
   };

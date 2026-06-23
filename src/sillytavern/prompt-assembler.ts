@@ -2,7 +2,7 @@
  * Prompt Assembler
  */
 
-import type { ChatPreset, Lorebook, ChatMessage, MatchedEntry } from './types';
+import type { ChatPreset, Lorebook, ChatMessage, MatchedEntry, CharacterCard, Persona, AuthorNote } from './types';
 import { createLorebookEngine } from './lorebook-engine';
 import { formatVariablesForPrompt } from './variables';
 
@@ -13,6 +13,9 @@ export interface AssembleOptions {
   lorebooks: Lorebook[];
   userName: string;
   characterName: string;
+  character?: CharacterCard;
+  persona?: Persona;
+  authorNote?: AuthorNote;
   variables?: Record<string, string | number>;
   extraVariables?: Record<string, any>;
   formatPrompt?: string;
@@ -25,7 +28,7 @@ export interface AssembleResult {
 }
 
 export function assemblePrompt(options: AssembleOptions): AssembleResult {
-  const { userInput, history, preset, lorebooks, userName, characterName, variables, extraVariables, formatPrompt } = options;
+  const { userInput, history, preset, lorebooks, userName, characterName, character, persona, authorNote, variables, extraVariables, formatPrompt } = options;
 
   const allMatchedEntries: MatchedEntry[] = [];
   const scanText = userInput + ' ' + history.slice(-3).map(m => m.content).join(' ');
@@ -72,18 +75,18 @@ export function assemblePrompt(options: AssembleOptions): AssembleResult {
       const content = uniqueEntries.map(e => e.entry.content).join('\n\n');
       return content || null;
     }
-    // Character / scenario placeholders (can be filled when character cards are implemented)
+    // Character / scenario placeholders
     if (identifier === 'charDescription') {
-      return preset.settings.character_description || null;
+      return character?.description || preset.settings.character_description || null;
     }
     if (identifier === 'charPersonality') {
-      return preset.settings.character_personality || null;
+      return character?.personality || preset.settings.character_personality || null;
     }
     if (identifier === 'scenario') {
-      return preset.settings.scenario || null;
+      return character?.scenario || preset.settings.scenario || null;
     }
     if (identifier === 'personaDescription') {
-      return preset.settings.persona_description || null;
+      return persona?.description || preset.settings.persona_description || null;
     }
     if (identifier === 'dialogueExamples') {
       return preset.settings.dialogue_examples || null;
@@ -153,6 +156,17 @@ export function assemblePrompt(options: AssembleOptions): AssembleResult {
     const extraBlock = formatVariablesForPrompt(extraVariables);
     if (extraBlock) {
       systemAccumulator += (systemAccumulator ? '\n\n' : '') + extraBlock;
+    }
+  }
+
+  // Author's Note injection
+  if (authorNote?.enabled && authorNote.content.trim()) {
+    let anContent = replaceMacros(authorNote.content, { userName, characterName, userInput, variables });
+    anContent = `[作者注释]\n${anContent}`;
+    if (authorNote.position === 'before_char') {
+      systemAccumulator = anContent + (systemAccumulator ? '\n\n' + systemAccumulator : '');
+    } else {
+      systemAccumulator += (systemAccumulator ? '\n\n' : '') + anContent;
     }
   }
 

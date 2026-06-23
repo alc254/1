@@ -5,12 +5,13 @@ import { fetchModels, testConnection } from '../../sillytavern/api-tools';
 import { exportAllData, importAllData, clearAllData } from '../../sillytavern/database';
 import { useSillytavern } from '../../hooks/useSillytavern';
 
-const TABS = ['primary', 'secondary', 'tags', 'prompt', 'display', 'backup'] as const;
+const TABS = ['primary', 'secondary', 'an', 'tags', 'prompt', 'display', 'backup'] as const;
 type Tab = typeof TABS[number];
 
 const TAB_LABELS: Record<Tab, string> = {
   primary: '主 API',
   secondary: '次 API',
+  an: '作者注释',
   tags: '标签',
   prompt: '格式提示词',
   display: '显示',
@@ -20,10 +21,12 @@ const TAB_LABELS: Record<Tab, string> = {
 export function SettingsModal({
   settings,
   updateSettings,
+  updateAuthorNote,
   onClose,
 }: {
   settings: AppSettings;
   updateSettings: (patch: Partial<AppSettings>) => void;
+  updateAuthorNote?: (patch: Partial<import('../../sillytavern/types').AuthorNote>) => void;
   onClose: () => void;
 }) {
   const [tab, setTab] = useState<Tab>('primary');
@@ -376,6 +379,63 @@ export function SettingsModal({
                 {busy === 'test-secondary' ? '测试中…' : '测试连通性'}
               </button>
             </div>
+          </div>
+        )}
+
+        {tab === 'an' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <p style={{ fontSize: 12, color: '#666' }}>
+              作者注释会在生成回复时注入到 Prompt 中，用于引导 AI 的写作方向。
+            </p>
+            <label>
+              <input
+                type="checkbox"
+                checked={settings.authorNote?.enabled ?? false}
+                onChange={(e) => updateAuthorNote?.({ enabled: e.target.checked })}
+                style={{ marginRight: 8 }}
+              />
+              启用作者注释
+            </label>
+            <label>
+              插入位置
+              <select
+                value={settings.authorNote?.position ?? 'after_char'}
+                onChange={(e) => updateAuthorNote?.({ position: e.target.value as 'before_char' | 'after_char' })}
+                style={{ width: '100%', padding: 6, marginTop: 4 }}
+                disabled={!settings.authorNote?.enabled}
+              >
+                <option value="before_char">角色之前 (before_char)</option>
+                <option value="after_char">角色之后 (after_char)</option>
+              </select>
+            </label>
+            <label>
+              深度 (depth)
+              <input
+                type="number"
+                min={0}
+                max={99}
+                value={settings.authorNote?.depth ?? 4}
+                onChange={(e) => updateAuthorNote?.({ depth: Math.max(0, Math.min(99, Number(e.target.value) || 0)) })}
+                style={{ width: 100, padding: 6, marginTop: 4 }}
+                disabled={!settings.authorNote?.enabled}
+              />
+              <small style={{ display: 'block', color: '#888', marginTop: 4 }}>
+                控制注释在对话历史中的相对深度（保留）
+              </small>
+            </label>
+            <label>
+              注释内容
+              <textarea
+                value={settings.authorNote?.content ?? ''}
+                onChange={(e) => updateAuthorNote?.({ content: e.target.value })}
+                placeholder="例如: [风格: 简洁、冷峻的叙述。{​{original}}]"
+                style={{ width: '100%', height: 120, padding: 8, fontFamily: 'monospace', fontSize: 13, marginTop: 4 }}
+                disabled={!settings.authorNote?.enabled}
+              />
+              <small style={{ display: 'block', color: '#888', marginTop: 4 }}>
+                支持宏：{'{{user}}'} {'{{char}}'} {'{{original}}'}
+              </small>
+            </label>
           </div>
         )}
 
