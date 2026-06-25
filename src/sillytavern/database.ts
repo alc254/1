@@ -100,6 +100,7 @@ export async function initializeDatabase(): Promise<void> {
   if (settingsCount === 0) {
     await db.settings.put({ ...DEFAULT_SETTINGS, key: 'settings' });
   }
+
 }
 
 export async function clearAllData(): Promise<void> {

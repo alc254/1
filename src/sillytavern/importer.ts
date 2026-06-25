@@ -40,46 +40,65 @@ const REVERSE_LOGIC_MAP: Record<LorebookEntry['selectiveLogic'], number> = {
   and_all: 3,
 };
 
+function parseEntryPosition(entry: Record<string, any>, defaultValue: number): LorebookEntry['position'] {
+  const raw = entry.position;
+  if (typeof raw === 'string') {
+    const validPositions: string[] = [
+      'before_char', 'after_char', 'before_example', 'after_example',
+      'at_depth', 'example_msg_top', 'example_msg_bottom', 'outlet',
+    ];
+    return validPositions.includes(raw) ? (raw as LorebookEntry['position']) : 'before_char';
+  }
+  if (typeof raw === 'number') {
+    return POSITION_MAP[raw] ?? 'after_char';
+  }
+  return POSITION_MAP[defaultValue] ?? 'after_char';
+}
+
+function mapRawEntry(e: Record<string, any>): LorebookEntry | null {
+  if (e.disable || e.excluded) return null;
+  return {
+    id: crypto.randomUUID(),
+    keys: e.key || e.keys || [],
+    secondaryKeys: e.keysecondary || e.keysecondary || e.secondary_keys || [],
+    content: e.content || '',
+    comment: e.comment,
+    order: e.order ?? 100,
+    position: parseEntryPosition(e, e.position ?? 1),
+    depth: e.depth,
+    role: e.role,
+    selective: e.selective ?? false,
+    selectiveLogic: LOGIC_MAP[e.selectiveLogic ?? 1] ?? 'not_all',
+    constant: e.constant ?? false,
+    probability: e.useProbability ? (e.probability ?? 100) : 100,
+    useProbability: e.useProbability ?? false,
+    addMemo: e.addMemo ?? false,
+    sticky: e.sticky,
+    cooldown: e.cooldown,
+    delay: e.delay,
+    weight: e.weight,
+    scanDepth: e.scanDepth,
+    caseSensitive: e.caseSensitive,
+    matchWholeWords: e.matchWholeWords,
+    excludeRecursion: e.excludeRecursion,
+    preventRecursion: e.preventRecursion,
+    useGroupScoring: e.useGroupScoring,
+    matchPersonaDescription: e.matchPersonaDescription,
+    matchCharacterDescription: e.matchCharacterDescription,
+    matchCharacterPersonality: e.matchCharacterPersonality,
+    matchCharacterDepthPrompt: e.matchCharacterDepthPrompt,
+    matchScenario: e.matchScenario,
+    matchCreatorNotes: e.matchCreatorNotes,
+    group: e.group,
+    decorators: e.decorators,
+    characterFilter: e.characterFilter,
+  };
+}
+
 export function importLorebook(data: SillyTavernLorebookExport): Omit<Lorebook, 'id' | 'createdAt' | 'updatedAt'> {
-  const rawEntries = Object.values(data.entries || {});
-  const entries: LorebookEntry[] = rawEntries
-    .filter((e) => !e.disable && !e.excluded)
-    .map((e) => ({
-      id: crypto.randomUUID(),
-      keys: e.key || [],
-      secondaryKeys: e.keysecondary || [],
-      content: e.content || '',
-      comment: e.comment,
-      order: e.order ?? 100,
-      position: POSITION_MAP[e.position ?? 1] ?? 'after_char',
-      depth: e.depth,
-      role: e.role,
-      selective: e.selective ?? false,
-      selectiveLogic: LOGIC_MAP[e.selectiveLogic ?? 1] ?? 'not_all',
-      constant: e.constant ?? false,
-      probability: e.useProbability ? (e.probability ?? 100) : 100,
-      useProbability: e.useProbability ?? false,
-      addMemo: e.addMemo ?? false,
-      sticky: e.sticky,
-      cooldown: e.cooldown,
-      delay: e.delay,
-      weight: e.weight,
-      scanDepth: e.scanDepth,
-      caseSensitive: e.caseSensitive,
-      matchWholeWords: e.matchWholeWords,
-      excludeRecursion: e.excludeRecursion,
-      preventRecursion: e.preventRecursion,
-      useGroupScoring: e.useGroupScoring,
-      matchPersonaDescription: e.matchPersonaDescription,
-      matchCharacterDescription: e.matchCharacterDescription,
-      matchCharacterPersonality: e.matchCharacterPersonality,
-      matchCharacterDepthPrompt: e.matchCharacterDepthPrompt,
-      matchScenario: e.matchScenario,
-      matchCreatorNotes: e.matchCreatorNotes,
-      group: e.group,
-      decorators: e.decorators,
-      characterFilter: e.characterFilter,
-    }));
+  const rawEntries = Object.values(data.entries || {}) as Record<string, any>[];
+  const entries: LorebookEntry[] = rawEntries.map(mapRawEntry).filter((e): e is LorebookEntry => e !== null);
+
 
   return {
     name: data.name || '导入的世界书',

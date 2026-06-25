@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useStreamParser } from './useStreamParser';
 import { useApiRouter } from './useApiRouter';
 import { applyParsedToChat, aggregateEvents } from '../sillytavern/variables';
+import { DEFAULT_RPG_VARIABLES } from '../sillytavern/variables';
 import { assemblePrompt } from '../sillytavern/prompt-assembler';
 import {
   DEFAULT_TAGS,
@@ -92,6 +93,8 @@ export function useSillytavern() {
     let cancelled = false;
     (async () => {
       await initializeDatabase();
+      // Refetch lorebooks after a brief delay to pick up auto-imported world data
+      await new Promise((r) => setTimeout(r, 500));
       const [l, p, s, c, ch, pe] = await Promise.all([
         getLorebooks(),
         getPresets(),
@@ -107,6 +110,12 @@ export function useSillytavern() {
       setChats(c);
       setCharacters(ch);
       setPersonas(pe);
+      // Auto-activate the first lorebook if none selected
+      if (l.length > 0 && (!s?.activeLorebookIds || s.activeLorebookIds.length === 0)) {
+        const updatedSettings = { ...(s ?? DEFAULT_SETTINGS), activeLorebookIds: [l[0].id] };
+        await saveSettings(updatedSettings);
+        setSettings(updatedSettings);
+      }
       if (c.length > 0) setActiveChatId(c[0].id);
       setInitialized(true);
     })();
@@ -126,7 +135,7 @@ export function useSillytavern() {
         userName: settings?.userName ?? DEFAULT_SETTINGS.userName,
         presetId: options?.presetId ?? settings?.activePresetId ?? null,
         lorebookIds: options?.lorebookIds ?? settings?.activeLorebookIds ?? [],
-        variables: {},
+        variables: settings?.uiMode === 'game' ? { ...DEFAULT_RPG_VARIABLES } : {},
         swipes: {},
         createdAt: Date.now(),
         updatedAt: Date.now(),

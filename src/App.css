@@ -10,40 +10,78 @@
   justify-content: center;
   height: 100vh;
   font-size: 1.5rem;
-  color: var(--accent);
+  color: #c8a040;
+  font-family: Georgia, serif;
+}
+
+.app-setup {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100vh;
+  flex-direction: column;
+  gap: 16px;
+  color: #d4c5a9;
+  background: #0d0a06;
+}
+
+.app-setup h1 {
+  color: #e8c860;
+  font-family: Georgia, serif;
+  letter-spacing: 0.06em;
+}
+
+.app-setup button {
+  padding: 12px 28px;
+  font-size: 16px;
+  background: #8a6820;
+  color: #1a1410;
+  border: none;
+  border-radius: 4px;
+  font-family: Georgia, serif;
+  cursor: pointer;
+  letter-spacing: 0.04em;
+}
+
+.app-setup button:hover {
+  background: #c8a040;
 }
 
 .app-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 24px;
-  background: var(--bg-secondary);
-  border-bottom: 1px solid var(--border);
+  padding: 10px 20px;
+  background: #1a1410;
+  border-bottom: 2px solid #5a4830;
 }
 
 .app-header h1 {
-  font-size: 1.25rem;
-  color: var(--accent);
+  font-size: 1.1rem;
+  color: #e8c860;
+  font-family: Georgia, serif;
+  letter-spacing: 0.06em;
 }
 
 .app-nav {
   display: flex;
-  gap: 8px;
+  gap: 6px;
+  flex-wrap: wrap;
 }
 
 .app-nav button {
-  padding: 6px 16px;
-  background: var(--bg-card);
-  color: var(--text-primary);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  font-size: 0.875rem;
+  padding: 5px 12px;
+  background: #221b14;
+  color: #d4c5a9;
+  border: 1px solid #5a4830;
+  border-radius: 4px;
+  font-size: 13px;
 }
 
 .app-nav button:hover {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: #c8a040;
+  border-color: #c8a040;
+  color: #1a1410;
 }
 
 .app-main {

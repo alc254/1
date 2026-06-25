@@ -209,14 +209,20 @@ export interface AppSettings {
   thinkingDisplay: 'fold' | 'hide' | 'inline';
 }
 
-export const DEFAULT_FORMAT_PROMPT = `你必须严格按照以下 XML 标签格式输出回复，不要使用 Markdown 包裹：
-<thinking>……</thinking>     ← 可选；内部任何字符都视为思考过程，不被解析
-<maintext>……</maintext>     ← 必填；本回合的剧情正文，可多段，保留换行
-<option>选项 A
-选项 B
-选项 C</option>              ← 必填；至少 2 项，每行一个
-<sum>……</sum>               ← 必填；本回合一句话总结
-<vars>{ "金钱": +10, "HP": 38 }</vars>   ← 选填；JSON 深合并`;
+export const DEFAULT_FORMAT_PROMPT = `你必须严格按照以下 XML 标签格式输出回复：
+
+<thinking>……</thinking>     ← 可选：你的思考/推理过程，不会被显示给玩家
+<maintext>……</maintext>     ← 必填：本回合的剧情正文，可多段，保留换行
+<option>选项A
+选项B
+选项C</option>              ← 必填：至少2个选项，每行一个。选项应为玩家可执行的动作。
+<sum>……</sum>               ← 必填：本回合一句话总结
+<vars>{ "灵力池占比": -2, "信号暴露度": 1 }</vars>   ← 选填：需要更新的变量，JSON深合并
+
+【输出规则】
+1. maintext 只写感官信息、NPC反应、环境变化——不要替玩家做决定、不要写玩家的情绪、不要写玩家的对话。
+2. option 给玩家提供可执行的动作选项，引导而非限制。
+3. vars 仅在变量确实发生变化时才输出，数值变化应合理。`;
 
 export const DEFAULT_TAGS = ['maintext', 'option', 'sum', 'vars', 'thinking', 'think'] as const;
 export const DEFAULT_OPAQUE_TAGS = ['thinking', 'think'] as const;
@@ -360,3 +366,239 @@ export interface VarsPatch {
 
 export type Task = 'story' | 'summary' | 'vars';
 export type ApiTarget = 'primary' | 'secondary';
+
+// ========== RPG Game State Types ==========
+
+/** 好感度：-2敌视 -1冷淡 0中立 +1友善 +2信任 +3深厚羁绊 */
+export type AffinityLevel = -2 | -1 | 0 | 1 | 2 | 3;
+
+/** 势力知晓阶段 */
+export type FactionStage = '未知' | '已标记' | '评估中' | '已决策' | '已行动';
+
+/** 线索状态 */
+export type LeadStatus = '未处理' | '进行中' | '已过期' | '已解决';
+
+/** 自由装备条目：无固定槽位，slot 仅供排序参考 */
+export interface EquipmentItem {
+  name: string;
+  /** 穿在哪个部位（头/身/手/脚/饰品/…），仅供参考，不作为槽位限制 */
+  slot?: string;
+  description: string;
+  /** 状态描述（如"多处破损""剑身三道裂纹"） */
+  condition?: string;
+  /** 来源（如"穿越时穿着""从铁匠处获得"） */
+  origin?: string;
+  /** 是否为值得在状态栏显示的装备（普通内衣等为false） */
+  notable: boolean;
+}
+
+/** 人物关系条目 */
+export interface RelationshipEntry {
+  /** 人物身份简述 */
+  identity: string;
+  /** 好感度 */
+  affinity: AffinityLevel;
+  /** 好感度变化原因 */
+  affinityReason: string;
+  /** 主角对该人物的了解 */
+  myKnowledge: string;
+  /** 该人物对主角的了解 */
+  theirKnowledge: string;
+  /** 可触发事件（条件→事件描述） */
+  triggers?: Record<string, string>;
+  /** 上次互动 */
+  lastInteraction: { place: string; time: string };
+}
+
+/** 势力态度条目 */
+export interface FactionEntry {
+  stage: FactionStage;
+  attitude: string;
+  /** 态度变化条件 */
+  changeConditions?: string;
+  whatTheyKnow: string;
+  lastIntel: string;
+}
+
+/** 已知线索条目 */
+export interface LeadEntry {
+  id: string;
+  title: string;
+  /** 表情符号，用于视觉区分 */
+  icon?: string;
+  source: string;
+  acquiredDate: string;
+  /** 获知时的原文/场景描述 */
+  sourceQuote?: string;
+  content: string;
+  /** 主角不介入时的默认发展 */
+  defaultDevelopment: string;
+  status: LeadStatus;
+}
+
+/** 到访地点条目 */
+export interface VisitedPlaceEntry {
+  name: string;
+  firstVisitDate: string;
+  /** 在此地点互动过的 NPC */
+  npcsMet: string[];
+  /** 在此地点获得的关键信息 */
+  keyInfo: string[];
+}
+
+/** 货币 */
+export interface Currency {
+  gold: number;
+  silver: number;
+  copper: number;
+}
+
+/** 修炼数据 */
+export interface CultivationState {
+  realm: string;
+  /** 灵力池占比 0-100（丹田内视主观感知） */
+  qiPoolPercent: number;
+  /** 安全调用占比 0-100 */
+  qiSafePercent: number;
+  /** 灵力纯度 0-100 */
+  qiPurity: number;
+  /** 身体感受文字描述 */
+  bodyStatus: string;
+  /** 体力感受 */
+  stamina: string;
+  /** 精神感受 */
+  spirit: string;
+  /** 经脉状态：经脉名→描述 */
+  meridians: Record<string, string>;
+  /** 已恢复的功法列表 */
+  techniquesUnlocked: Record<string, { proficiency: number; detail?: string }>;
+  /** 封印中的功法：功法名→解锁条件 */
+  techniquesSealed: Record<string, string>;
+  /** 当前位置以太浓度描述 */
+  etherConcentration: string;
+  /** 信号暴露度 0-10 */
+  signalExposure: number;
+  /** 语言掌握度 */
+  languageMastery: { listening: number; speaking: number; reading: number };
+}
+
+/** 游戏状态总类型 */
+export interface GameState {
+  // 基础
+  location: string;
+  timeOfDay: string;
+  weather: string;
+  temperature: number;
+  date: string;
+
+  // 修炼
+  cultivation: CultivationState;
+
+  // 装备（自由形式）
+  equipment: {
+    current: EquipmentItem[];
+    removed: EquipmentItem[];
+  };
+
+  // 货币
+  currency: Currency;
+
+  // 灵石
+  spiritStones: { low: number; mid: number };
+
+  // 丹药
+  pills: {
+    bigu: number;
+    xugu: { count: number; efficacy: string };
+  };
+
+  // 符箓
+  talismans: Record<string, boolean>;
+
+  // 飞剑
+  flyingSword: { name: string; cracks: number; spiritAwakening: number; description: string };
+
+  // 手札
+  handNotes: { pagesRead: number; totalPages: number; content: string };
+
+  // 其他物品
+  miscItems: string[];
+
+  // 关系
+  relationships: Record<string, RelationshipEntry>;
+  factionAwareness: Record<string, FactionEntry>;
+  reputation: Record<string, string>;
+
+  // 线索
+  leads: LeadEntry[];
+  visitedPlaces: VisitedPlaceEntry[];
+  unlockedKnowledge: string[];
+}
+
+/** 初始游戏状态 —— 待新游戏设计后替换 */
+export const DEFAULT_GAME_STATE: GameState = {
+  location: '???',
+  timeOfDay: '?',
+  weather: '?',
+  temperature: 20,
+  date: '??月??日',
+
+  cultivation: {
+    realm: '???',
+    qiPoolPercent: 100,
+    qiSafePercent: 100,
+    qiPurity: 100,
+    bodyStatus: '正常',
+    stamina: '正常',
+    spirit: '清醒',
+    meridians: {},
+    techniquesUnlocked: {},
+    techniquesSealed: {},
+    etherConcentration: '???',
+    signalExposure: 0,
+    languageMastery: { listening: 0, speaking: 0, reading: 0 },
+  },
+
+  equipment: {
+    current: [],
+    removed: [],
+  },
+
+  currency: { gold: 0, silver: 0, copper: 0 },
+
+  spiritStones: { low: 0, mid: 0 },
+
+  pills: {
+    bigu: 0,
+    xugu: { count: 0, efficacy: '' },
+  },
+
+  talismans: {},
+
+  flyingSword: {
+    name: '',
+    cracks: 0,
+    spiritAwakening: 0,
+    description: '',
+  },
+
+  handNotes: {
+    pagesRead: 0,
+    totalPages: 0,
+    content: '',
+  },
+
+  miscItems: [],
+
+  relationships: {},
+
+  factionAwareness: {},
+
+  reputation: {},
+
+  leads: [],
+
+  visitedPlaces: [],
+
+  unlockedKnowledge: [],
+};

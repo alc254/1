@@ -13,6 +13,8 @@ import { VariablesModal } from './VariablesModal';
 import { CharacterModal } from './CharacterModal';
 import { PersonaModal } from './PersonaModal';
 import { ContextViewerModal } from './ContextViewerModal';
+import { StatusBar } from './StatusBar';
+import { QuickActions } from './QuickActions';
 import { Toast } from './Toast';
 
 function Badge({ count, color }: { count: number; color?: string }) {
@@ -134,6 +136,14 @@ export function GameView() {
     st.abortStream();
   }, [st]);
 
+  const handleQuickAction = useCallback(
+    (text: string) => {
+      if (isStreaming) return;
+      st.sendGameMessage(text);
+    },
+    [isStreaming, st],
+  );
+
   // Keyboard shortcuts
   useKeyboard({
     send: handleSend,
@@ -147,55 +157,56 @@ export function GameView() {
   });
 
   return (
-    <div className="st-gameview" style={{ maxWidth: 720, margin: '0 auto', padding: 16, display: 'flex', flexDirection: 'column', height: 'calc(100vh - 60px)' }}>
+    <div className="st-gameview">
       {/* Toolbar */}
-      <div style={{ display: 'flex', gap: 8, marginBottom: 12, flexWrap: 'wrap', alignItems: 'center' }}>
-        <button onClick={() => setHistoryOpen(true)}>
-          ☰ 历史
-        </button>
-        <button onClick={() => st.openContext()} title="查看完整上下文">
-          📋 上下文<Badge count={contextTokens} color="#888" />
-        </button>
-        <button onClick={() => st.openSettings()}>⚙ 设置</button>
-        <button onClick={() => st.openCharacters()}>
-          👤 角色{st.activeCharacter ? <Badge count={1} color="#e94560" /> : null}
-        </button>
-        <button onClick={() => st.openPersonas()}>
-          🎭 人设{st.activePersona ? <Badge count={1} color="#7c3aed" /> : null}
-        </button>
-        <button onClick={() => st.openLorebooks()}>
-          📖 世界书<Badge count={lorebookCount} />
-        </button>
-        <button onClick={() => st.openPresets()}>✦ 预设</button>
-        <button onClick={() => st.openVariables()}>
-          📊 变量<Badge count={variableCount} />
-        </button>
-        <span style={{ flex: 1 }} />
-        {availableSwipes.length > 0 && (
-          <span style={{ fontSize: 12, color: '#888' }}>
-            滑动: {availableSwipes.length + 1} 版本
-          </span>
-        )}
+      <div className="st-game-toolbar">
+        <div className="st-game-toolbar-left">
+          <button onClick={() => setHistoryOpen(true)}>☰ 历史</button>
+          <button onClick={() => st.openContext()} title="查看完整上下文">
+            📋 上下文<Badge count={contextTokens} color="#888" />
+          </button>
+          <button onClick={() => st.openSettings()}>⚙ 设置</button>
+          <button onClick={() => st.openLorebooks()}>
+            📖 世界书<Badge count={lorebookCount} />
+          </button>
+          <button onClick={() => st.openVariables()}>
+            📊 变量<Badge count={variableCount} />
+          </button>
+        </div>
+        <div className="st-game-toolbar-right">
+          <button onClick={() => st.openCharacters()}>
+            👤 角色{st.activeCharacter ? <Badge count={1} color="#e94560" /> : null}
+          </button>
+          <button onClick={() => st.openPersonas()}>
+            🎭 人设{st.activePersona ? <Badge count={1} color="#7c3aed" /> : null}
+          </button>
+          <button onClick={() => st.openPresets()}>✦ 预设</button>
+          {availableSwipes.length > 0 && (
+            <span className="st-game-swipe-info">
+              滑动: {availableSwipes.length + 1} 版本
+            </span>
+          )}
+        </div>
       </div>
 
+      {/* Status Bar */}
+      <StatusBar variables={st.activeChat?.variables ?? {}} />
+
       {/* Content area */}
-      <div style={{ flex: 1, overflowY: 'auto', paddingBottom: 12 }}>
+      <div className="st-game-content">
         <ThinkingFold text={display.thinking} mode={st.settings?.thinkingDisplay ?? 'fold'} />
         <MainTextPane text={display.maintext} isStreaming={isStreaming} />
 
         {/* Swipe controls */}
         {lastAssistant && !isStreaming && (
-          <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginTop: 8, marginBottom: 8 }}>
-            <button onClick={handleSwipeLeft} disabled={availableSwipes.length === 0} title="Ctrl+←"
-              style={{ fontSize: 18, padding: '4px 10px' }}>
+          <div className="st-game-swipe-controls">
+            <button onClick={handleSwipeLeft} disabled={availableSwipes.length === 0} title="Ctrl+←">
               ◀
             </button>
-            <button onClick={() => st.regenerateLast()} title="Ctrl+R 重新生成"
-              style={{ fontSize: 14, padding: '4px 12px' }}>
+            <button onClick={() => st.regenerateLast()} title="Ctrl+R 重新生成">
               ↻ 重新生成
             </button>
-            <button onClick={handleSwipeRight} disabled={availableSwipes.length === 0} title="Ctrl+→"
-              style={{ fontSize: 18, padding: '4px 10px' }}>
+            <button onClick={handleSwipeRight} disabled={availableSwipes.length === 0} title="Ctrl+→">
               ▶
             </button>
           </div>
@@ -204,29 +215,28 @@ export function GameView() {
         <OptionList options={display.options} disabled={isStreaming} onPick={handleOptionPick} />
 
         {display.sum && (
-          <details style={{ marginTop: 16, color: '#888' }}>
+          <details className="st-game-summary">
             <summary>📜 总结</summary>
-            <p style={{ whiteSpace: 'pre-wrap' }}>{display.sum}</p>
+            <p>{display.sum}</p>
           </details>
         )}
       </div>
 
       {/* Input area */}
-      <div style={{ paddingTop: 12, borderTop: '1px solid var(--border)' }}>
-        <div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
-          <button onClick={() => st.continueStory()} disabled={isStreaming} title="Ctrl+Shift+C"
-            style={{ fontSize: 13, padding: '6px 12px' }}>
+      <div className="st-game-input-area">
+        <div className="st-game-input-top">
+          <button onClick={() => st.continueStory()} disabled={isStreaming} title="Ctrl+Shift+C">
             ▶ 继续
           </button>
           {isStreaming && (
-            <button onClick={handleStop} style={{ fontSize: 13, padding: '6px 12px', background: '#c44', color: '#fff', border: 'none', borderRadius: 6 }}>
+            <button className="st-game-stop-btn" onClick={handleStop}>
               ⬛ 停止生成
             </button>
           )}
-          <span style={{ flex: 1 }} />
-          <span style={{ fontSize: 11, color: '#666', alignSelf: 'center' }}>Ctrl+Enter 发送</span>
+          <QuickActions onAction={handleQuickAction} disabled={isStreaming} />
+          <span className="st-game-hint">Enter 发送</span>
         </div>
-        <div style={{ display: 'flex', gap: 8 }}>
+        <div className="st-game-input-row">
           <textarea
             ref={inputRef}
             value={input}
@@ -239,24 +249,12 @@ export function GameView() {
             }}
             placeholder="输入你的行动或对话… (Enter 发送, Shift+Enter 换行)"
             rows={3}
-            style={{
-              flex: 1,
-              resize: 'none',
-              fontFamily: 'inherit',
-              fontSize: 14,
-              lineHeight: 1.5,
-            }}
             disabled={isStreaming}
           />
           <button
+            className="st-game-send-btn"
             onClick={handleSend}
             disabled={!input.trim() || isStreaming}
-            style={{
-              padding: '8px 20px',
-              fontSize: 14,
-              fontWeight: 'bold',
-              alignSelf: 'stretch',
-            }}
           >
             发送
           </button>
