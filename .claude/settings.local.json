@@ -40,7 +40,8 @@
       "Read(//usr/**)",
       "Bash(ls /c/Python*/python*.exe)",
       "Read(//mnt/**)",
-      "Bash(/c/Users/35164/miniconda3/python *)"
+      "Bash(/c/Users/35164/miniconda3/python *)",
+      "Bash(git *)"
     ]
   }
 }

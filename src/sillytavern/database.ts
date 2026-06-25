@@ -5,6 +5,7 @@
 import Dexie, { Table } from 'dexie';
 import type { Lorebook, ChatPreset, AppSettings, ChatSession, CharacterCard, Persona } from './types';
 import { DEFAULT_SETTINGS, createDefaultPreset } from './types';
+import { initWorldDataIfNeeded } from './init-world-data';
 
 const DB_NAME = 'SillyTavernWebDB';
 const DB_VERSION = 4;
@@ -101,6 +102,12 @@ export async function initializeDatabase(): Promise<void> {
     await db.settings.put({ ...DEFAULT_SETTINGS, key: 'settings' });
   }
 
+  // Auto-import world book on first launch (non-blocking)
+  initWorldDataIfNeeded().then((imported) => {
+    if (imported) {
+      console.log('🌍 World book auto-imported successfully');
+    }
+  });
 }
 
 export async function clearAllData(): Promise<void> {

@@ -535,60 +535,89 @@ export interface GameState {
   unlockedKnowledge: string[];
 }
 
-/** 初始游戏状态 —— 待新游戏设计后替换 */
+/** 初始游戏状态 —— 主角刚穿越到艾尔德兰 */
 export const DEFAULT_GAME_STATE: GameState = {
-  location: '???',
+  location: '极北冰原荒野',
   timeOfDay: '?',
-  weather: '?',
-  temperature: 20,
+  weather: '暴风雪',
+  temperature: -38,
   date: '??月??日',
 
   cultivation: {
-    realm: '???',
-    qiPoolPercent: 100,
-    qiSafePercent: 100,
-    qiPurity: 100,
-    bodyStatus: '正常',
+    realm: '练气期',
+    qiPoolPercent: 70,
+    qiSafePercent: 8,
+    qiPurity: 55,
+    bodyStatus: '左肋呼吸时轻微牵扯痛，右臂力量如常',
     stamina: '正常',
     spirit: '清醒',
-    meridians: {},
-    techniquesUnlocked: {},
-    techniquesSealed: {},
-    etherConcentration: '???',
+    meridians: {
+      '任脉': '运转时有灼烧感，可勉强通行',
+      '督脉': '完全堵塞，灵气无法通过',
+      '冲脉': '细微裂缝，少量灵气可渗透',
+      '带脉': '通畅度约三成',
+      '阴维脉': '堵塞',
+      '阳维脉': '堵塞',
+      '阴跷脉': '堵塞',
+      '阳跷脉': '堵塞',
+    },
+    techniquesUnlocked: {
+      '基础吐纳术': { proficiency: 100, detail: '本能级——丹田自动运转' },
+      '低阶五行法术': { proficiency: 90, detail: '凝水术、引火术、土遁术（微量）、金锐术、木生术。法则扭曲下效果不稳定' },
+      '神识外放': { proficiency: 85, detail: '范围约一公里，消耗精神力，过度使用会头痛' },
+    },
+    techniquesSealed: {
+      '御剑飞行': '需筑基期 + 飞剑修复三道裂纹',
+      '中级体修功法': '需筑基期',
+      '本命法宝炼制': '需金丹期',
+      '元婴外放': '需元婴期',
+      '神识传音': '需筑基期',
+      '高阶法术': '需金丹期',
+    },
+    etherConcentration: '稀薄——极北冰原，丹田被动压缩几乎无感',
     signalExposure: 0,
     languageMastery: { listening: 0, speaking: 0, reading: 0 },
   },
 
   equipment: {
-    current: [],
+    current: [
+      {
+        name: '天雷焦袍',
+        slot: '身',
+        description: '穿越时被天劫烧焦的修仙界灵蚕丝衣物。多处破损但仍比此世粗麻耐磨。',
+        condition: '多处烧焦破损',
+        origin: '穿越时穿着',
+        notable: true,
+      },
+    ],
     removed: [],
   },
 
   currency: { gold: 0, silver: 0, copper: 0 },
 
-  spiritStones: { low: 0, mid: 0 },
+  spiritStones: { low: 10, mid: 2 },
 
   pills: {
-    bigu: 0,
-    xugu: { count: 0, efficacy: '' },
+    bigu: 20,
+    xugu: { count: 12, efficacy: '约八成——丹瓶有细微裂缝，药力缓慢流失中' },
   },
 
-  talismans: {},
+  talismans: { '金刚符': true, '敛息符': true, '引雷符': true },
 
   flyingSword: {
-    name: '',
-    cracks: 0,
+    name: '碎霄',
+    cracks: 3,
     spiritAwakening: 0,
-    description: '',
+    description: '本命飞剑。剑身三道天劫裂纹，灵光微弱。近战可用（材质碾压此世任何金属），不可御剑飞行/外放剑气。剑灵沉睡于裂纹深处。',
   },
 
   handNotes: {
     pagesRead: 0,
-    totalPages: 0,
-    content: '',
+    totalPages: 50,
+    content: '封面烧毁的炼丹手札残本。记录不需灵气的高级淬炼技巧：控火、温养、分层萃取。',
   },
 
-  miscItems: [],
+  miscItems: ['储物戒指——约一立方米可用空间（穿越震荡后缩小）'],
 
   relationships: {},
 

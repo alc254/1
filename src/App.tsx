@@ -45,7 +45,7 @@ function App() {
       ) : (
         <>
           <header className="app-header">
-            <h1>🍺 Tavern Web</h1>
+            <h1>⚜ 坠天·艾尔德兰</h1>
             <nav className="app-nav">
               <button onClick={() => setShowChats(true)}>
                 💬 对话 ({st.chats.length})
