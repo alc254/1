@@ -3,12 +3,12 @@
  */
 
 import Dexie, { Table } from 'dexie';
-import type { Lorebook, ChatPreset, AppSettings, ChatSession, CharacterCard, Persona } from './types';
+import type { Lorebook, ChatPreset, AppSettings, ChatSession, CharacterCard, Persona, MvuScript, PluginConfig } from './types';
 import { DEFAULT_SETTINGS, createDefaultPreset } from './types';
 import { initWorldDataIfNeeded } from './init-world-data';
 
 const DB_NAME = 'SillyTavernWebDB';
-const DB_VERSION = 4;
+const DB_VERSION = 5;
 
 class AppDatabase extends Dexie {
   lorebooks!: Table<Lorebook>;
@@ -17,6 +17,8 @@ class AppDatabase extends Dexie {
   chats!: Table<ChatSession>;
   characters!: Table<CharacterCard>;
   personas!: Table<Persona>;
+  mvuScripts!: Table<MvuScript>;
+  pluginConfigs!: Table<PluginConfig>;
 
   constructor() {
     super(DB_NAME);
@@ -70,6 +72,16 @@ class AppDatabase extends Dexie {
         if (c.swipes === undefined) c.swipes = {};
         await tx.table('chats').put(c);
       }
+    });
+    this.version(5).stores({
+      lorebooks: 'id, name, updatedAt',
+      presets: 'id, name, updatedAt',
+      settings: 'key',
+      chats: 'id, name, updatedAt',
+      characters: 'id, name, updatedAt',
+      personas: 'id, name, updatedAt',
+      mvuScripts: 'id, name, scope, chatId, updatedAt',
+      pluginConfigs: 'id, name, updatedAt',
     });
   }
 }
@@ -125,17 +137,21 @@ export interface FullBackup {
   chats: ChatSession[];
   characters: CharacterCard[];
   personas: Persona[];
+  mvuScripts: MvuScript[];
+  pluginConfigs: PluginConfig[];
 }
 
 export async function exportAllData(): Promise<FullBackup> {
   const db = getDatabase();
-  const [lorebooks, presets, settings, chats, characters, personas] = await Promise.all([
+  const [lorebooks, presets, settings, chats, characters, personas, mvuScripts, pluginConfigs] = await Promise.all([
     db.lorebooks.toArray(),
     db.presets.toArray(),
     db.settings.toArray(),
     db.chats.toArray(),
     db.characters.toArray(),
     db.personas.toArray(),
+    db.mvuScripts.toArray(),
+    db.pluginConfigs.toArray(),
   ]);
   return {
     version: DB_VERSION,
@@ -146,6 +162,8 @@ export async function exportAllData(): Promise<FullBackup> {
     chats,
     characters,
     personas,
+    mvuScripts,
+    pluginConfigs,
   };
 }
 
@@ -154,19 +172,26 @@ export async function importAllData(backup: FullBackup): Promise<void> {
     throw new Error('备份格式无效');
   }
   const db = getDatabase();
+  // Import in batches to stay within Dexie transaction table limits
   await db.transaction('rw', db.lorebooks, db.presets, db.settings, db.chats, async () => {
     await db.lorebooks.clear();
     await db.presets.clear();
     await db.settings.clear();
     await db.chats.clear();
-    await db.characters.clear();
-    await db.personas.clear();
     if (Array.isArray(backup.lorebooks)) await db.lorebooks.bulkPut(backup.lorebooks);
     if (Array.isArray(backup.presets)) await db.presets.bulkPut(backup.presets);
     if (Array.isArray(backup.settings)) await db.settings.bulkPut(backup.settings);
     if (Array.isArray(backup.chats)) await db.chats.bulkPut(backup.chats);
+  });
+  await db.transaction('rw', db.characters, db.personas, db.mvuScripts, db.pluginConfigs, async () => {
+    await db.characters.clear();
+    await db.personas.clear();
+    await db.mvuScripts.clear();
+    await db.pluginConfigs.clear();
     if (Array.isArray(backup.characters)) await db.characters.bulkPut(backup.characters);
     if (Array.isArray(backup.personas)) await db.personas.bulkPut(backup.personas);
+    if (Array.isArray(backup.mvuScripts)) await db.mvuScripts.bulkPut(backup.mvuScripts);
+    if (Array.isArray(backup.pluginConfigs)) await db.pluginConfigs.bulkPut(backup.pluginConfigs);
   });
 }
 
@@ -255,4 +280,40 @@ export async function setVariables(chatId: string, variables: Record<string, any
   chat.variables = variables;
   chat.updatedAt = Date.now();
   await db.chats.put(chat);
+}
+
+// ---- MVU Scripts CRUD ----
+
+export async function getMvuScripts(): Promise<MvuScript[]> {
+  return getDatabase().mvuScripts.toArray();
+}
+
+export async function getMvuScriptsForChat(chatId: string): Promise<MvuScript[]> {
+  return getDatabase().mvuScripts
+    .filter((s) => s.scope === 'global' || (s.scope === 'chat' && s.chatId === chatId))
+    .toArray();
+}
+
+export async function saveMvuScript(script: MvuScript): Promise<string> {
+  await getDatabase().mvuScripts.put(script);
+  return script.id;
+}
+
+export async function deleteMvuScript(id: string): Promise<void> {
+  await getDatabase().mvuScripts.delete(id);
+}
+
+// ---- Plugin Configs CRUD ----
+
+export async function getPluginConfigs(): Promise<PluginConfig[]> {
+  return getDatabase().pluginConfigs.toArray();
+}
+
+export async function savePluginConfig(config: PluginConfig): Promise<string> {
+  await getDatabase().pluginConfigs.put(config);
+  return config.id;
+}
+
+export async function deletePluginConfig(id: string): Promise<void> {
+  await getDatabase().pluginConfigs.delete(id);
 }

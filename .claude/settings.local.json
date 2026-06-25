@@ -41,7 +41,11 @@
       "Bash(ls /c/Python*/python*.exe)",
       "Read(//mnt/**)",
       "Bash(/c/Users/35164/miniconda3/python *)",
-      "Bash(git *)"
+      "Bash(git *)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:5173)",
+      "Read(//c/Program Files/Google/Chrome/Application/**)",
+      "Read(//c/Program Files \\(x86\\)/Google/Chrome/Application/**)",
+      "Read(//c/Users/35164/AppData/Local/Google/Chrome/Application/**)"
     ]
   }
 }

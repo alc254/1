@@ -16,6 +16,8 @@ import { ContextViewerModal } from './ContextViewerModal';
 import { StatusBar } from './StatusBar';
 import { QuickActions } from './QuickActions';
 import { Toast } from './Toast';
+import { MvuEditorModal } from './MvuEditorModal';
+import { PluginPanelModal } from './PluginPanelModal';
 
 function Badge({ count, color }: { count: number; color?: string }) {
   if (count <= 0) return null;
@@ -172,6 +174,12 @@ export function GameView() {
           <button onClick={() => st.openVariables()}>
             📊 变量<Badge count={variableCount} />
           </button>
+          <button onClick={() => st.openMvu()}>
+            ⚡ MVU<Badge count={st.mvuScripts?.filter((s) => s.enabled).length ?? 0} color="#f0a" />
+          </button>
+          <button onClick={() => st.openPlugins()}>
+            🔌 插件
+          </button>
         </div>
         <div className="st-game-toolbar-right">
           <button onClick={() => st.openCharacters()}>
@@ -277,6 +285,8 @@ export function GameView() {
       {st.showCharacters && <CharacterModal onClose={() => st.setShowCharacters(false)} />}
       {st.showPersonas && <PersonaModal onClose={() => st.setShowPersonas(false)} />}
       {st.showContext && <ContextViewerModal onClose={() => st.setShowContext(false)} />}
+      {st.showMvu && <MvuEditorModal onClose={() => st.setShowMvu(false)} />}
+      {st.showPlugins && <PluginPanelModal onClose={() => st.setShowPlugins(false)} />}
       <Toast message={st.toast} />
     </div>
   );

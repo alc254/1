@@ -272,6 +272,7 @@ export interface ChatMessage {
     tokenCount?: number;
     lorebookEntries?: string[];
     processingTime?: number;
+    mvuChanges?: { ruleId: string; scriptName: string; target: string; oldValue: any; newValue: any; action: string }[];
   };
   parsed?: ParsedTags;
   variablesAfter?: Record<string, any>;
@@ -366,6 +367,104 @@ export interface VarsPatch {
 
 export type Task = 'story' | 'summary' | 'vars';
 export type ApiTarget = 'primary' | 'secondary';
+
+// ========== MVU Script Engine Types ==========
+
+/** MVU 触发时机 */
+export type MvuTrigger = 'on_response' | 'on_send' | 'variable_changed' | 'message_contains' | 'interval';
+
+/** MVU 条件运算符 */
+export type MvuOp = 'eq' | 'ne' | 'gt' | 'lt' | 'gte' | 'lte' | 'contains';
+
+/** MVU 动作类型 */
+export type MvuAction = 'set' | 'inc' | 'dec' | 'merge' | 'push' | 'toggle';
+
+/** 单条 MVU 规则 */
+export interface MvuRule {
+  id: string;
+  when: MvuTrigger;
+  condition?: {
+    key?: string;
+    op?: MvuOp;
+    value?: any;
+  };
+  action: MvuAction;
+  target: string;
+  payload?: any;
+  maxPerTurn?: number;
+  comment?: string;
+}
+
+/** MVU 脚本 */
+export interface MvuScript {
+  id: string;
+  name: string;
+  description?: string;
+  rules: MvuRule[];
+  enabled: boolean;
+  scope: 'chat' | 'global';
+  chatId?: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+/** MVU 执行产生的变化记录 */
+export interface MvuChange {
+  ruleId: string;
+  scriptName: string;
+  target: string;
+  oldValue: any;
+  newValue: any;
+  action: string;
+}
+
+/** MVU 执行结果 */
+export interface MvuResult {
+  variables: Record<string, any>;
+  changes: MvuChange[];
+}
+
+// ========== Plugin System Types ==========
+
+/** 插件支持的钩子 */
+export type PluginHook =
+  | 'preSend'
+  | 'prePrompt'
+  | 'onStream'
+  | 'postApply'
+  | 'prePersist'
+  | 'postPersist'
+  | 'onVariableChange';
+
+/** 单个 Hook 的配置 */
+export interface PluginHookConfig {
+  enabled: boolean;
+  config?: Record<string, any>;
+}
+
+/** 插件配置 */
+export interface PluginConfig {
+  id: string;
+  name: string;
+  description?: string;
+  version: string;
+  enabled: boolean;
+  hooks: Partial<Record<PluginHook, PluginHookConfig>>;
+  config?: Record<string, any>;
+  createdAt: number;
+  updatedAt: number;
+}
+
+/** Hook 上下文 */
+export interface HookContext {
+  chatId: string | null;
+  variables: Record<string, any>;
+  userInput?: string;
+  messages?: { role: string; content: string }[];
+  parsed?: ParsedTags;
+  streamDelta?: string;
+  mvuChanges?: MvuChange[];
+}
 
 // ========== RPG Game State Types ==========
 

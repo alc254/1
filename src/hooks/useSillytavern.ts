@@ -1,9 +1,18 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStreamParser } from './useStreamParser';
 import { useApiRouter } from './useApiRouter';
 import { applyParsedToChat, aggregateEvents } from '../sillytavern/variables';
 import { DEFAULT_RPG_VARIABLES } from '../sillytavern/variables';
 import { assemblePrompt } from '../sillytavern/prompt-assembler';
+import { executeScripts, MVU_TEMPLATES } from '../sillytavern/mvu-engine';
+import { createPluginManager, BUILTIN_PLUGINS, makeHookContext } from '../sillytavern/plugin-system';
+import type { PluginManager } from '../sillytavern/plugin-system';
+// Side-effect imports: register built-in plugin handlers
+import '../sillytavern/plugins/signal-tracker';
+import '../sillytavern/plugins/auto-continue';
+import '../sillytavern/plugins/spirit-recovery';
+import '../sillytavern/plugins/language-progress';
+import '../sillytavern/plugins/weather-cycle';
 import {
   DEFAULT_TAGS,
   DEFAULT_OPAQUE_TAGS,
@@ -16,6 +25,8 @@ import {
   type CharacterCard,
   type Persona,
   type AuthorNote,
+  type MvuScript,
+  type HookContext,
 } from '../sillytavern/types';
 import {
   getDatabase,
@@ -26,6 +37,11 @@ import {
   getChats,
   getCharacters,
   getPersonas,
+  getMvuScripts,
+  getPluginConfigs,
+  saveMvuScript,
+  savePluginConfig,
+  deleteMvuScript,
   saveLorebook,
   savePreset,
   saveSettings,
@@ -53,6 +69,8 @@ export function useSillytavern() {
   const [personas, setPersonas] = useState<Persona[]>([]);
   const [activeChatId, setActiveChatId] = useState<string | null>(null);
   const [initialized, setInitialized] = useState(false);
+  const [mvuScripts, setMvuScripts] = useState<MvuScript[]>([]);
+  const pluginManagerRef = useRef<PluginManager | null>(null);
 
   // ---- modal toggles ----
   const [showSettings, setShowSettings] = useState(false);
@@ -62,6 +80,8 @@ export function useSillytavern() {
   const [showCharacters, setShowCharacters] = useState(false);
   const [showPersonas, setShowPersonas] = useState(false);
   const [showContext, setShowContext] = useState(false);
+  const [showMvu, setShowMvu] = useState(false);
+  const [showPlugins, setShowPlugins] = useState(false);
 
   // ---- toast ----
   const [toast, setToast] = useState<string | null>(null);
@@ -95,13 +115,15 @@ export function useSillytavern() {
       await initializeDatabase();
       // Refetch lorebooks after a brief delay to pick up auto-imported world data
       await new Promise((r) => setTimeout(r, 500));
-      const [l, p, s, c, ch, pe] = await Promise.all([
+      const [l, p, s, c, ch, pe, mScripts, pConfigs] = await Promise.all([
         getLorebooks(),
         getPresets(),
         getSettings(),
         getChats(),
         getCharacters(),
         getPersonas(),
+        getMvuScripts(),
+        getPluginConfigs(),
       ]);
       if (cancelled) return;
       setLorebooks(l);
@@ -110,6 +132,30 @@ export function useSillytavern() {
       setChats(c);
       setCharacters(ch);
       setPersonas(pe);
+      setMvuScripts(mScripts);
+
+      // Init MVU templates if none exist
+      if (mScripts.length === 0) {
+        const now = Date.now();
+        for (const tpl of MVU_TEMPLATES) {
+          const fresh = { ...tpl, id: crypto.randomUUID(), createdAt: now, updatedAt: now };
+          await saveMvuScript(fresh);
+          mScripts.push(fresh);
+        }
+        setMvuScripts([...mScripts]);
+      }
+
+      // Init plugin configs if none exist
+      const pm = await createPluginManager();
+      pluginManagerRef.current = pm;
+
+      if (pConfigs.length === 0) {
+        for (const bp of BUILTIN_PLUGINS) {
+          await savePluginConfig(bp);
+        }
+        await pm.reload();
+      }
+
       // Auto-activate the first lorebook if none selected
       if (l.length > 0 && (!s?.activeLorebookIds || s.activeLorebookIds.length === 0)) {
         const updatedSettings = { ...(s ?? DEFAULT_SETTINGS), activeLorebookIds: [l[0].id] };
@@ -392,6 +438,33 @@ export function useSillytavern() {
     await updateSettings({ activePersonaId: id });
   }, [updateSettings]);
 
+  // ---- MVU scripts ----
+  const addMvuScript = useCallback(async (script: MvuScript) => {
+    await saveMvuScript(script);
+    setMvuScripts((prev) => [...prev, script]);
+  }, []);
+
+  const updateMvuScript = useCallback(async (script: MvuScript) => {
+    const next = { ...script, updatedAt: Date.now() };
+    await saveMvuScript(next);
+    setMvuScripts((prev) => prev.map((s) => (s.id === next.id ? next : s)));
+  }, []);
+
+  const removeMvuScript = useCallback(async (id: string) => {
+    await deleteMvuScript(id);
+    setMvuScripts((prev) => prev.filter((s) => s.id !== id));
+  }, []);
+
+  const toggleMvuScript = useCallback(async (id: string) => {
+    setMvuScripts((prev) => {
+      const target = prev.find((s) => s.id === id);
+      if (!target) return prev;
+      const next = { ...target, enabled: !target.enabled, updatedAt: Date.now() };
+      saveMvuScript(next);
+      return prev.map((s) => (s.id === id ? next : s));
+    });
+  }, []);
+
   // ---- v3 game mode: streaming + parser + variables ----
   const parser = useStreamParser(
     settings?.customTags ?? [...DEFAULT_TAGS],
@@ -403,10 +476,22 @@ export function useSillytavern() {
     async (userText: string) => {
       if (!activeChat || !settings) return;
 
+      // === [preSend hook] ===
+      let hookCtx: HookContext = makeHookContext({
+        chatId: activeChat.id,
+        variables: activeChat.variables ?? {},
+        userInput: userText,
+      });
+      if (pluginManagerRef.current) {
+        hookCtx = await pluginManagerRef.current.runHook('preSend', hookCtx);
+      }
+      // Allow plugins to modify user input
+      const finalUserText = hookCtx.userInput ?? userText;
+
       const userMsg: ChatMessage = {
         id: crypto.randomUUID(),
         role: 'user',
-        content: userText,
+        content: finalUserText,
         timestamp: Date.now(),
       };
       const updatedChat: ChatSession = {
@@ -418,8 +503,8 @@ export function useSillytavern() {
       setChats((prev) => prev.map((c) => (c.id === updatedChat.id ? updatedChat : c)));
 
       const activeLorebookIds = new Set(settings.activeLorebookIds ?? []);
-      const { messages } = assemblePrompt({
-        userInput: userText,
+      let { messages } = assemblePrompt({
+        userInput: finalUserText,
         history: updatedChat.messages,
         preset: activePreset!,
         lorebooks: lorebooks.filter((l) => activeLorebookIds.has(l.id)),
@@ -432,12 +517,36 @@ export function useSillytavern() {
         authorNote: settings.authorNote?.enabled ? settings.authorNote : undefined,
       });
 
+      // === [prePrompt hook] ===
+      if (pluginManagerRef.current) {
+        hookCtx = await pluginManagerRef.current.runHook('prePrompt', {
+          ...hookCtx,
+          messages: messages as any,
+        });
+        if (hookCtx.messages) {
+          messages = hookCtx.messages as { role: 'system' | 'user' | 'assistant'; content: string }[];
+        }
+      }
+
       parser.start();
       try {
         await router.sendStream({
           task: 'story',
           messages,
-          onChunk: (delta) => parser.feed(delta),
+          onChunk: (delta) => {
+            // === [onStream hook] ===
+            if (pluginManagerRef.current) {
+              pluginManagerRef.current.runHook('onStream', {
+                ...hookCtx,
+                streamDelta: delta,
+              }).then((result) => {
+                const finalDelta = result.streamDelta ?? delta;
+                parser.feed(finalDelta);
+              }).catch(() => parser.feed(delta));
+            } else {
+              parser.feed(delta);
+            }
+          },
         });
       } catch (e) {
         parser.reset();
@@ -445,10 +554,36 @@ export function useSillytavern() {
       }
 
       const { events, parsed } = parser.finish();
-      const { nextVariables, snapshot } = applyParsedToChat(
+
+      // Step 1: Apply AI <vars> tags
+      const { nextVariables: aiVars, snapshot } = applyParsedToChat(
         updatedChat.variables ?? {},
         parsed,
       );
+
+      // Step 2: Execute MVU scripts (on_response trigger)
+      const activeScripts = mvuScripts.filter((s) => s.enabled);
+      const mvuResult = executeScripts(
+        activeScripts,
+        aiVars,
+        'on_response',
+        { userInput: finalUserText },
+      );
+      let finalVars = mvuResult.variables;
+
+      // Clean up internal plugin signals
+      delete finalVars.__autoContinue;
+
+      // Step 3: [postApply hook] — plugins can modify variables
+      if (pluginManagerRef.current) {
+        hookCtx = await pluginManagerRef.current.runHook('postApply', {
+          ...hookCtx,
+          variables: finalVars,
+          parsed,
+          mvuChanges: mvuResult.changes,
+        });
+        finalVars = hookCtx.variables;
+      }
 
       const rawContent = events
         .filter((e: any) => e.type === 'tag-chunk' || e.type === 'raw')
@@ -463,19 +598,51 @@ export function useSillytavern() {
         parsed,
         variablesAfter: snapshot,
         apiUsed: 'primary',
+        metadata: mvuResult.changes.length > 0
+          ? { mvuChanges: mvuResult.changes }
+          : undefined,
       };
-      const newMsgIdx = updatedChat.messages.length;
 
-      const finalChat: ChatSession = {
+      let finalChat: ChatSession = {
         ...updatedChat,
         messages: [...updatedChat.messages, assistantMsg],
-        variables: nextVariables,
+        variables: finalVars,
         updatedAt: Date.now(),
       };
+
+      // === [prePersist hook] ===
+      if (pluginManagerRef.current) {
+        const prePersistResult = await pluginManagerRef.current.runHook('prePersist', {
+          ...hookCtx,
+          variables: finalVars,
+          chatId: activeChat.id,
+        });
+        finalVars = prePersistResult.variables;
+        finalChat = { ...finalChat, variables: finalVars };
+      }
+
       await db.chats.put(finalChat);
       setChats((prev) => prev.map((c) => (c.id === finalChat.id ? finalChat : c)));
+
+      // === [postPersist hook] ===
+      const autoContinue = finalVars.__autoContinue;
+      delete finalVars.__autoContinue;
+      if (pluginManagerRef.current) {
+        await pluginManagerRef.current.runHook('postPersist', {
+          ...hookCtx,
+          variables: finalVars,
+          parsed,
+          mvuChanges: mvuResult.changes,
+          chatId: activeChat.id,
+        });
+      }
+
+      // Handle auto-continue if requested by plugin
+      if (autoContinue && settings.uiMode === 'game') {
+        setTimeout(() => sendGameMessage('[继续]'), 500);
+      }
     },
-    [activeChat, settings, lorebooks, activePreset, activeCharacter, activePersona, parser, router],
+    [activeChat, settings, lorebooks, activePreset, activeCharacter, activePersona, parser, router, mvuScripts],
   );
 
   const continueStory = useCallback(async () => {
@@ -700,6 +867,8 @@ export function useSillytavern() {
     openCharacters: () => setShowCharacters(true),
     openPersonas: () => setShowPersonas(true),
     openContext: () => setShowContext(true),
+    openMvu: () => setShowMvu(true),
+    openPlugins: () => setShowPlugins(true),
 
     // modal states (for binding)
     showSettings,
@@ -716,6 +885,22 @@ export function useSillytavern() {
     setShowPersonas,
     showContext,
     setShowContext,
+
+    // MVU scripts
+    mvuScripts,
+    addMvuScript,
+    updateMvuScript,
+    removeMvuScript,
+    toggleMvuScript,
+
+    // plugins
+    pluginManager: () => pluginManagerRef.current,
+
+    // modal states (for binding)
+    showMvu,
+    setShowMvu,
+    showPlugins,
+    setShowPlugins,
 
     // variables
     setChatVariables,
